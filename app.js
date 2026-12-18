@@ -1,8 +1,8 @@
 /* Koppybara - frontend (Netlify) yang tersambung ke Google Sheet lewat Apps Script */
 {
-// Opsional: tempel URL Web App di sini supaya tidak perlu diisi manual di tiap HP.
-// Token TIDAK ditaruh di sini karena file ini bisa dibaca siapa saja; isi token lewat Pengaturan.
-const API_DEFAULT = '';
+// Tempel URL Web App Apps Script (yang berakhiran /exec) di sini, supaya di layar login
+// cukup isi ID dan password. Kalau dikosongkan, URL bisa diisi di "Pengaturan server" saat login.
+const API_DEFAULT = 'https://script.google.com/macros/s/AKfycbyfqgNncWBmt-CbRvO-_1zQvoC7KAs0T-dZo3EBxVfzSpken4fs0LxlLeZhGclT3TB8/exec';
 
 const $=id=>document.getElementById(id);
 const V={c:'Creamy',a:'Gula Aren'},COL={c:'var(--cr)',a:'var(--ar)'};
@@ -21,7 +21,7 @@ const copy=o=>JSON.parse(JSON.stringify(o));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 
 let days={},set={pc:0,pa:0,hc:0,ha:0},cur=today(),range='7',showAll=false;
-let queue=[],conn={url:API_DEFAULT,token:''},syncing=false,lastErr='',loaded=false;
+let queue=[],conn={url:API_DEFAULT,session:'',user:''},syncing=false,lastErr='',loaded=false;
 const undoH={};
 
 const clean=(id,o)=>{const v=k=>({bawa:num(o?.[k]?.bawa),laku:num(o?.[k]?.laku),harga:num(o?.[k]?.harga)});
@@ -32,7 +32,7 @@ try{const s=JSON.parse(localStorage.getItem(LS)||'{}');
  if(s.days)for(const k in s.days)if(OK.test(k))days[k]=clean(k,s.days[k]);
  if(s.set)set=cleanSet(s.set)}catch(e){}
 try{const q=JSON.parse(localStorage.getItem(LSQ)||'[]');if(Array.isArray(q))queue=q}catch(e){}
-try{const c=JSON.parse(localStorage.getItem(LSC)||'{}');if(c.url)conn.url=String(c.url);if(c.token)conn.token=String(c.token)}catch(e){}
+try{const c=JSON.parse(localStorage.getItem(LSC)||'{}');if(c.url)conn.url=String(c.url);if(c.session)conn.session=String(c.session);if(c.user)conn.user=String(c.user)}catch(e){}
 const persist=()=>{try{localStorage.setItem(LS,JSON.stringify({days,set}));localStorage.setItem(LSQ,JSON.stringify(queue));localStorage.setItem(LSC,JSON.stringify(conn))}catch(e){}};
 
 const blank=id=>({d:id,c:{bawa:0,laku:0,harga:set.pc},a:{bawa:0,laku:0,harga:set.pa},hr:{}});
@@ -48,12 +48,12 @@ function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');cle
 /* ---------- sinkron ke Google Sheet ---------- */
 function status(){const s=$('st'),t=s.querySelector('span');s.className='st';
  const n=queue.length;
- if(!conn.url||!conn.token){t.textContent=n?`Belum terhubung · ${n} perubahan di HP`:'Belum terhubung ke Sheet';}
+ if(!conn.session){t.textContent=n?`Belum masuk · ${n} perubahan di HP`:'Belum masuk';}
  else if(syncing){s.classList.add('busy');t.textContent='Menyimpan ke Sheet…'}
  else if(lastErr){s.classList.add('err');t.textContent=(n?n+' perubahan menunggu · ':'')+lastErr}
  else if(n){s.classList.add('busy');t.textContent=n+' perubahan menunggu'}
  else{s.classList.add('on');t.textContent=loaded?'Tersimpan di Google Sheet':'Menghubungkan…'}
- $('nudgeConn').hidden=!!(conn.url&&conn.token)}
+ $('aInfo').textContent=conn.session?`Masuk sebagai ${conn.user||'-'} · data disimpan ke Google Sheet.`:'Belum masuk.'}
 
 function enqueue(op){
  if(op.t==='day')queue=queue.filter(x=>!(x.t==='day'&&x.day.d===op.day.d));
@@ -61,27 +61,31 @@ function enqueue(op){
  queue.push(op);persist();status();schedule()}
 let ft;function schedule(ms=700){clearTimeout(ft);ft=setTimeout(flush,ms)}
 
-async function api(method,body){
- if(!conn.url||!conn.token)throw new Error('URL/token belum diisi');
- let u;try{u=new URL(conn.url)}catch(e){throw new Error('URL tidak valid')}
+async function api(method,body,noAuth){
+ if(!conn.url)throw new Error('URL server belum diisi');
+ if(!noAuth&&!conn.session){const e=new Error('Silakan login');e.code='AUTH';throw e}
+ let u;try{u=new URL(conn.url)}catch(e){throw new Error('URL server tidak valid')}
  let r;
- if(method==='GET'){u.searchParams.set('action','load');u.searchParams.set('token',conn.token);r=await fetch(u.toString())}
- else r=await fetch(u.toString(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({...body,token:conn.token})});
- let j;try{j=await r.json()}catch(e){throw new Error('Respons bukan JSON, cek akses Web App')}
- if(!j.ok)throw new Error(j.error||'Gagal');return j}
+ if(method==='GET'){u.searchParams.set('action','load');u.searchParams.set('token',conn.session);r=await fetch(u.toString())}
+ else r=await fetch(u.toString(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(noAuth?body:{...body,token:conn.session})});
+ let j;try{j=await r.json()}catch(e){throw new Error('Respons server bukan JSON, cek akses Web App')}
+ if(!j.ok){const e=new Error(j.error||'Gagal');e.code=j.code||'';throw e}
+ return j}
+const netMsg=e=>e.message==='Failed to fetch'?'Tidak bisa menghubungi server (sinyal?)':e.message;
+function authFail(e){if(e.code!=='AUTH')return false;conn.session='';persist();showLogin(e.message);return true}
 
 async function flush(){
- if(syncing||!queue.length||!conn.url||!conn.token){status();return}
+ if(syncing||!queue.length||!conn.url||!conn.session){status();return}
  if(navigator.onLine===false){lastErr='Offline';status();return}
  syncing=true;status();
  const batch=queue.slice(0,40);
  try{await api('POST',{ops:batch});queue=queue.filter(x=>!batch.includes(x));lastErr=''}
- catch(e){lastErr=e.message==='Failed to fetch'?'Gagal kirim (sinyal?)':e.message}
+ catch(e){syncing=false;if(authFail(e)){status();return}lastErr=netMsg(e)}
  syncing=false;persist();status();
  if(queue.length)schedule(lastErr?15000:100)}
 
 async function pull(){
- if(!conn.url||!conn.token){status();return false}
+ if(!conn.url||!conn.session){status();return false}
  try{const j=await api('GET');const next={};
   (j.days||[]).forEach(x=>{if(OK.test(x.d))next[x.d]=clean(x.d,x)});
   if(!(j.days||[]).length&&!loaded){for(const id in days)if(has(days[id])&&!queue.some(q=>q.t==='day'&&q.day.d===id))queue.push({t:'day',day:copy(days[id])})}
@@ -90,7 +94,7 @@ async function pull(){
   days=next;
   if(!queue.some(x=>x.t==='set')&&j.settings)set=cleanSet(j.settings);
   loaded=true;lastErr='';persist();render();return true}
- catch(e){lastErr=e.message==='Failed to fetch'?'Tidak bisa menghubungi Sheet':e.message;status();return false}}
+ catch(e){if(!authFail(e))lastErr=netMsg(e);status();return false}}
 
 /* ---------- hari terpilih ---------- */
 $('vars').innerHTML=['c','a'].map(k=>`
@@ -146,7 +150,7 @@ $('vars').addEventListener('input',e=>{const m=/^(bw|hg)_([ca])$/.exec(e.target.
 const go=id=>{if(!OK.test(id))return;if(id>today())id=today();cur=id;render()};
 $('prev').onclick=()=>go(addD(cur,-1));$('next').onclick=()=>go(addD(cur,1));
 $('gotoday').onclick=()=>go(today());$('dpick').onchange=e=>go(e.target.value);
-$('st').onclick=()=>$('koneksi').scrollIntoView({behavior:'smooth'});
+$('st').onclick=()=>conn.session?$('koneksi').scrollIntoView({behavior:'smooth'}):showLogin('');
 
 /* ---------- rekap ---------- */
 function span(r){const t=today();
@@ -204,13 +208,28 @@ for(const k of['pc','pa','hc','ha'])$(k).addEventListener('input',e=>{set[k]=num
  if(k==='pc'||k==='pa'){const v=k==='pc'?'c':'a';for(const id in days){const d=days[id];if(!d[v].harga&&set[k]&&has(d)){d[v].harga=set[k];enqueue({t:'day',day:copy(d)})}}}
  enqueue({t:'set',set:{...set}});render()});
 function renderSet(){for(const k of['pc','pa','hc','ha'])setVal($(k),set[k])}
-$('cUrl').value=conn.url;$('cTok').value=conn.token;
 
-$('cSave').onclick=async()=>{conn.url=$('cUrl').value.trim();conn.token=$('cTok').value.trim();persist();
- const m=$('cMsg');m.style.color='var(--mut)';m.textContent='Menghubungkan…';
- const ok=await pull();
- if(ok){m.style.color='var(--ok)';m.textContent='Terhubung. Data dari Google Sheet sudah dimuat.';await flush()}
- else{m.style.color='var(--acc)';m.textContent='Gagal: '+lastErr}};
+/* ---------- login ---------- */
+function showLogin(msg){$('login').hidden=false;$('lMsg').textContent=msg||'';$('lUrl').value=conn.url;
+ if(!conn.url)$('lSrv').open=true;if(conn.user&&!$('lId').value)$('lId').value=conn.user;
+ setTimeout(()=>($('lId').value?$('lPw'):$('lId')).focus(),50)}
+$('lform').addEventListener('submit',async e=>{e.preventDefault();
+ const id=$('lId').value.trim(),pw=$('lPw').value,url=$('lUrl').value.trim();
+ if(url)conn.url=url;
+ if(!conn.url){$('lMsg').textContent='Isi URL server dulu di Pengaturan server';$('lSrv').open=true;return}
+ if(!id||!pw){$('lMsg').textContent='Isi ID dan password';return}
+ $('lBtn').disabled=true;$('lBtn').textContent='Memeriksa…';$('lMsg').textContent='';
+ try{const j=await api('POST',{action:'login',id,pw},true);
+  conn.session=j.session;conn.user=id;lastErr='';persist();
+  $('lPw').value='';$('login').hidden=true;
+  await pull();await flush();toast('Halo '+id+', data sudah dimuat dari Google Sheet')}
+ catch(err){$('lMsg').textContent=netMsg(err)}
+ $('lBtn').disabled=false;$('lBtn').textContent='Masuk'});
+$('logout').onclick=async()=>{
+ if(queue.length){await flush();if(queue.length){$('cMsg').style.color='var(--acc)';$('cMsg').textContent=`Masih ada ${queue.length} perubahan yang belum terkirim. Tunggu sinyal bagus, lalu coba keluar lagi.`;return}}
+ const s=conn.session;conn.session='';
+ try{await api('POST',{action:'logout',token:s},true)}catch(e){}
+ days={};queue=[];loaded=false;persist();render();showLogin('Kamu sudah keluar.')};
 $('cSync').onclick=async()=>{await flush();if(!queue.length){await pull();toast(lastErr?'Gagal: '+lastErr:'Sudah sinkron dengan Google Sheet')}};
 
 function render(){renderDay();renderRekap();renderHist();renderSet();status()}
@@ -218,7 +237,7 @@ render();
 
 addEventListener('online',()=>{lastErr='';flush()});
 addEventListener('offline',()=>{lastErr='Offline';status()});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(queue.length)flush();else pull()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&conn.session){if(queue.length)flush();else pull()}});
 setInterval(()=>{if(queue.length&&!syncing)flush()},20000);
-pull().then(flush);
+if(conn.session)pull().then(flush);else showLogin('');
 }

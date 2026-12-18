@@ -33,6 +33,35 @@ input[type=number],input[type=date]{font-size:16px;min-height:44px;padding:8px 1
 <body>
 
 <style>
+.login{position:fixed;inset:0;z-index:20;background:var(--esp);color:#f6ebe0;display:grid;place-items:center;padding:20px;overflow:auto}
+.login[hidden]{display:none}
+.lcard{width:min(100%,380px);display:grid;gap:14px}
+.lcard .brand{justify-content:center;text-align:start;flex:none}
+.lcard label{display:grid;gap:6px;font-weight:700;font-size:15px;color:#e9d7c6}
+.lcard input{font-size:16px;min-height:48px;padding:10px 14px;border-radius:12px;border:1.5px solid #5a3a2a;background:#3a2318;color:#fff;width:100%}
+.lcard button[type=submit]{min-height:52px;border:0;border-radius:14px;background:var(--acc);color:#fff;font-weight:800;font-size:17px}
+.lcard button[disabled]{opacity:.6}
+.lmsg{min-height:22px;font-weight:700;color:#ffb08a;text-align:center;margin:0}
+.lcard details{font-size:14px;color:#d9c3ae}
+.lcard summary{cursor:pointer;padding:6px 0}
+</style>
+<div class="login" id="login" hidden>
+ <form class="lcard" id="lform" novalidate>
+  <div class="brand">
+   <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="30" cy="38" rx="22" ry="17" fill="#a8693f"/><ellipse cx="22" cy="24" rx="15" ry="13" fill="#b97a4b"/><ellipse cx="13" cy="14" rx="4" ry="3.5" fill="#8a5330"/><ellipse cx="27" cy="13" rx="4" ry="3.5" fill="#8a5330"/><circle cx="15" cy="22" r="2.2" fill="#24160e"/><ellipse cx="9" cy="29" rx="6" ry="5" fill="#8a5330"/><circle cx="7" cy="28" r="1.2" fill="#24160e"/><path d="M40 30h14l-2 20h-10z" fill="#f6ebe0"/><rect x="39" y="27" width="16" height="4" rx="2" fill="#f26b1d"/><path d="M41 38h12l-.6 6h-10.8z" fill="#d9ae80"/><ellipse cx="38" cy="44" rx="5" ry="4" fill="#b97a4b"/></svg>
+   <div><h1 style="font-size:36px">Koppybara</h1><small style="color:#d9c3ae">Masuk untuk mencatat penjualan</small></div>
+  </div>
+  <label>ID<input id="lId" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+  <label>Password<input id="lPw" type="password" autocomplete="current-password" required></label>
+  <details id="lSrv"><summary>Pengaturan server</summary>
+   <label style="margin-top:6px">URL Web App Apps Script<input id="lUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"></label>
+  </details>
+  <button type="submit" id="lBtn">Masuk</button>
+  <p class="lmsg" id="lMsg" role="alert"></p>
+ </form>
+</div>
+
+<style>
 header{background:var(--esp);color:#f6ebe0}
 .top{display:flex;align-items:center;gap:14px;padding-block:16px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:12px;flex:1 1 220px}
@@ -111,7 +140,6 @@ header{background:var(--esp);color:#f6ebe0}
 .bar i{display:block;height:100%;background:var(--acc);border-radius:99px}
 </style>
 <main class="wrap">
- <div class="nudge" id="nudgeConn" hidden>Belum terhubung ke Google Sheet, data baru tersimpan di HP ini. <a href="#koneksi">Isi URL API dan token di Pengaturan</a>.</div>
  <div class="nudge" id="nudge" hidden>Harga jual per cup belum diisi. <a href="#pengaturan">Atur harga di Pengaturan</a> supaya omzet kehitung.</div>
  <div class="vars" id="vars"></div>
  <div class="daysum">
@@ -225,13 +253,9 @@ footer{padding:28px 0 40px;color:var(--mut);font-size:14px}
   <label>Modal (HPP) Creamy / cup<input type="number" id="hc" inputmode="numeric" min="0" step="100" placeholder="opsional"><small>Untuk hitung estimasi laba</small></label>
   <label>Modal (HPP) Gula Aren / cup<input type="number" id="ha" inputmode="numeric" min="0" step="100" placeholder="opsional"><small>Untuk hitung estimasi laba</small></label>
  </div>
- <h3 id="koneksi" style="font-size:22px;margin:32px 0 6px">Koneksi Google Sheet</h3>
- <p style="color:var(--mut);margin:0 0 14px;font-size:15px">Diisi sekali per HP/laptop. URL didapat setelah deploy Apps Script sebagai Web App, token dari Script Properties.</p>
- <div class="sets">
-  <label style="grid-column:1/-1">URL Web App Apps Script<input type="url" id="cUrl" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" style="font-size:16px;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);width:100%"></label>
-  <label>Token<input type="password" id="cTok" autocomplete="off" placeholder="token rahasia" style="font-size:16px;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);width:100%"></label>
-  <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap"><button class="more" id="cSave" style="margin:0;background:var(--esp);color:#fff;border-color:var(--esp)">Simpan &amp; tes koneksi</button><button class="more" id="cSync" style="margin:0">Sinkron sekarang</button></div>
- </div>
+ <h3 id="koneksi" style="font-size:22px;margin:32px 0 6px">Akun &amp; sinkron</h3>
+ <p id="aInfo" style="color:var(--mut);margin:0 0 14px;font-size:15px"></p>
+ <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="more" id="cSync" style="margin:0;background:var(--esp);color:#fff;border-color:var(--esp)">Sinkron sekarang</button><button class="more" id="logout" style="margin:0">Keluar</button></div>
  <p id="cMsg" style="margin:12px 0 0;font-size:15px;font-weight:700"></p>
 </section>
 <footer class="wrap">Koppybara · setiap perubahan disimpan di HP dulu, lalu dikirim ke Google Sheet. Kalau sinyal putus, data dikirim otomatis begitu online lagi.</footer>
