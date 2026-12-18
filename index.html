@@ -179,6 +179,52 @@ header{background:var(--esp);color:#f6ebe0}
 .hrs i{flex:1 1 0;background:var(--acc);opacity:.85;border-radius:3px 3px 0 0;min-height:2px}
 .empty{color:var(--mut);padding:24px 0;text-align:center}
 </style>
+<style>
+.gd{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}
+.gcard{border-radius:20px;padding:18px 20px;color:#f6ebe0;background:var(--esp);display:grid;gap:4px}
+.gcard .big{font-size:clamp(44px,8vw,58px)}
+.gcard .vh h3{font-size:22px;color:#f6ebe0}
+.gcard small{color:#d9c3ae;font-size:14px}
+.gcard.low{outline:3px solid var(--acc)}
+.gcard .warn{color:#ffb08a;font-weight:800;font-size:14px}
+.gform{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;align-items:end}
+.gform label{display:grid;gap:6px;font-size:14px;color:var(--mut);font-weight:700}
+.gform select,.gform input[type=text]{font-size:16px;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);width:100%}
+.seg{display:flex;border:1.5px solid var(--line);border-radius:12px;overflow:hidden;min-height:44px}
+.seg button{flex:1;border:0;background:var(--bg);font-weight:800;font-size:15px;padding:0 8px}
+.seg button[aria-pressed=true]{background:var(--esp);color:#fff}
+.gsave{min-height:44px;border:0;border-radius:12px;background:var(--acc);color:#fff;font-weight:800;font-size:16px}
+.qpos{color:var(--ok);font-weight:800}.qneg{color:var(--acc);font-weight:800}
+.del{min-height:36px;min-width:64px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);font-size:13px;font-weight:800}
+.del.sure{border-color:var(--acc);color:var(--acc)}
+.gline{font-size:14px;color:var(--mut)}.gline.warn{color:var(--acc);font-weight:800}
+#stbl tbody tr{cursor:default}
+@media(max-width:600px){.stack td.n{text-align:start}.gsave{grid-column:1/-1}}
+</style>
+<section class="sec wrap" id="gudang">
+ <div class="sechead"><h2>Stok gudang</h2></div>
+ <div class="gd" id="gcards"></div>
+ <div class="panel" style="margin-top:16px">
+  <h3>Catat stok</h3>
+  <form class="gform" id="gform" novalidate>
+   <label>Tanggal<input type="date" id="gDate"></label>
+   <label>Varian<div class="seg" id="gVar"><button type="button" data-v="c" aria-pressed="true">Creamy</button><button type="button" data-v="a" aria-pressed="false">Gula Aren</button></div></label>
+   <label>Jenis<div class="seg" id="gType"><button type="button" data-t="1" aria-pressed="true">Masuk</button><button type="button" data-t="-1" aria-pressed="false">Keluar</button></div></label>
+   <label>Jumlah (cup)<input type="number" id="gQty" inputmode="numeric" min="1" placeholder="0"></label>
+   <label style="grid-column:span 2">Catatan<input type="text" id="gNote" maxlength="200" placeholder="misal: produksi pagi, 3 rusak tumpah"></label>
+   <button type="submit" class="gsave">Simpan stok</button>
+  </form>
+  <p style="color:var(--mut);font-size:14px;margin:10px 0 0">Masuk untuk hasil produksi. Keluar untuk yang rusak, dibuang, atau diminum sendiri. Kopi yang tidak laku dan dibawa pulang tidak perlu dicatat karena otomatis masih terhitung di stok.</p>
+ </div>
+ <h3 style="font-size:20px;margin:22px 0 8px">Riwayat stok</h3>
+ <table class="stack" id="stbl">
+  <thead><tr><th>Tanggal</th><th>Varian</th><th class="n">Jumlah</th><th>Catatan</th><th class="n"></th></tr></thead>
+  <tbody id="sbody"></tbody>
+ </table>
+ <div id="sempty" class="empty" hidden>Belum ada catatan stok. Catat hasil produksi pertama kamu di atas.</div>
+ <button class="more" id="smore" hidden>Tampilkan semua</button>
+</section>
+
 <section class="sec wrap" id="rekap">
  <div class="sechead">
   <h2 id="rTitle">Rekap 7 hari terakhir</h2>
@@ -261,6 +307,7 @@ footer{padding:28px 0 40px;color:var(--mut);font-size:14px}
 <footer class="wrap">Koppybara · setiap perubahan disimpan di HP dulu, lalu dikirim ke Google Sheet. Kalau sinyal putus, data dikirim otomatis begitu online lagi.</footer>
 <div class="toast" id="toast" role="status"></div>
 
+<script src="config.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

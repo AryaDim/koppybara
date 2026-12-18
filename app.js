@@ -1,8 +1,7 @@
 /* Koppybara - frontend (Netlify) yang tersambung ke Google Sheet lewat Apps Script */
 {
-// Tempel URL Web App Apps Script (yang berakhiran /exec) di sini, supaya di layar login
-// cukup isi ID dan password. Kalau dikosongkan, URL bisa diisi di "Pengaturan server" saat login.
-const API_DEFAULT = 'https://script.google.com/macros/s/AKfycbyfqgNncWBmt-CbRvO-_1zQvoC7KAs0T-dZo3EBxVfzSpken4fs0LxlLeZhGclT3TB8/exec';
+// URL Web App Apps Script diatur di config.js
+const API_DEFAULT = String((window.KOPPYBARA_CONFIG&&window.KOPPYBARA_CONFIG.apiUrl)||'');
 
 const $=id=>document.getElementById(id);
 const V={c:'Creamy',a:'Gula Aren'},COL={c:'var(--cr)',a:'var(--ar)'};
@@ -20,7 +19,7 @@ const LS='koppybara.v1',LSQ='koppybara.queue',LSC='koppybara.conn';
 const copy=o=>JSON.parse(JSON.stringify(o));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 
-let days={},set={pc:0,pa:0,hc:0,ha:0},cur=today(),range='7',showAll=false;
+let days={},set={pc:0,pa:0,hc:0,ha:0},stok=[],cur=today(),range='7',showAll=false,showAllS=false,gV='c',gT=1;
 let queue=[],conn={url:API_DEFAULT,session:'',user:''},syncing=false,lastErr='',loaded=false;
 const undoH={};
 
@@ -28,12 +27,14 @@ const clean=(id,o)=>{const v=k=>({bawa:num(o?.[k]?.bawa),laku:num(o?.[k]?.laku),
  const hr={};if(o?.hr&&typeof o.hr==='object')for(const h in o.hr){const H=+h,n=Math.round(Number(o.hr[h]));if(H>=0&&H<24&&n>0)hr[H]=n}
  return{d:id,c:v('c'),a:v('a'),hr}};
 const cleanSet=x=>({pc:num(x?.pc),pa:num(x?.pa),hc:num(x?.hc),ha:num(x?.ha)});
+const cleanStok=x=>{const q=Math.round(Number(x?.q)||0);const d=String(x?.d||'');if(!x?.id||!q||!OK.test(d))return null;
+ return{id:String(x.id).slice(0,40),ts:Number(x.ts)||0,d,v:x.v==='a'?'a':'c',q:Math.max(-99999,Math.min(99999,q)),note:String(x.note||'').slice(0,200)}};
 try{const s=JSON.parse(localStorage.getItem(LS)||'{}');
  if(s.days)for(const k in s.days)if(OK.test(k))days[k]=clean(k,s.days[k]);
- if(s.set)set=cleanSet(s.set)}catch(e){}
+ if(s.set)set=cleanSet(s.set);if(Array.isArray(s.stok))stok=s.stok.map(cleanStok).filter(Boolean)}catch(e){}
 try{const q=JSON.parse(localStorage.getItem(LSQ)||'[]');if(Array.isArray(q))queue=q}catch(e){}
-try{const c=JSON.parse(localStorage.getItem(LSC)||'{}');if(c.url)conn.url=String(c.url);if(c.session)conn.session=String(c.session);if(c.user)conn.user=String(c.user)}catch(e){}
-const persist=()=>{try{localStorage.setItem(LS,JSON.stringify({days,set}));localStorage.setItem(LSQ,JSON.stringify(queue));localStorage.setItem(LSC,JSON.stringify(conn))}catch(e){}};
+try{const c=JSON.parse(localStorage.getItem(LSC)||'{}');if(c.url&&!API_DEFAULT)conn.url=String(c.url);if(c.session)conn.session=String(c.session);if(c.user)conn.user=String(c.user)}catch(e){}
+const persist=()=>{try{localStorage.setItem(LS,JSON.stringify({days,set,stok}));localStorage.setItem(LSQ,JSON.stringify(queue));localStorage.setItem(LSC,JSON.stringify(conn))}catch(e){}};
 
 const blank=id=>({d:id,c:{bawa:0,laku:0,harga:set.pc},a:{bawa:0,laku:0,harga:set.pa},hr:{}});
 const day=id=>days[id]||blank(id);
@@ -58,6 +59,7 @@ function status(){const s=$('st'),t=s.querySelector('span');s.className='st';
 function enqueue(op){
  if(op.t==='day')queue=queue.filter(x=>!(x.t==='day'&&x.day.d===op.day.d));
  if(op.t==='set')queue=queue.filter(x=>x.t!=='set');
+ if(op.t==='sdel'&&queue.some(x=>x.t==='stok'&&x.id===op.id)){queue=queue.filter(x=>!(x.t==='stok'&&x.id===op.id));persist();status();return}
  queue.push(op);persist();status();schedule()}
 let ft;function schedule(ms=700){clearTimeout(ft);ft=setTimeout(flush,ms)}
 
@@ -92,6 +94,10 @@ async function pull(){
   for(const op of queue)if(op.t==='day'&&days[op.day.d])next[op.day.d]=days[op.day.d];
   for(const id in days)if(!next[id]&&queue.some(q=>q.t==='day'&&q.day.d===id))next[id]=days[id];
   days=next;
+  if(Array.isArray(j.stok)){const del=new Set(queue.filter(q=>q.t==='sdel').map(q=>q.id));
+   const st=j.stok.map(cleanStok).filter(x=>x&&!del.has(x.id));const ids=new Set(st.map(x=>x.id));
+   for(const q of queue)if(q.t==='stok'&&!ids.has(q.id)){const c=cleanStok(q);if(c)st.push(c)}
+   stok=st}
   if(!queue.some(x=>x.t==='set')&&j.settings)set=cleanSet(j.settings);
   loaded=true;lastErr='';persist();render();return true}
  catch(e){if(!authFail(e))lastErr=netMsg(e);status();return false}}
@@ -109,6 +115,7 @@ $('vars').innerHTML=['c','a'].map(k=>`
    <label>Stok dibawa (cup)<input type="number" id="bw_${k}" inputmode="numeric" min="0" placeholder="0"></label>
    <label>Harga / cup<input type="number" id="hg_${k}" inputmode="numeric" min="0" step="500" placeholder="0"></label>
   </div>
+  <div class="gline" id="gl_${k}"></div>
   <div class="vfoot"><span>Omzet ${V[k]}</span><b id="om_${k}">Rp 0</b></div>
  </div>`).join('');
 
@@ -120,7 +127,11 @@ function renderDay(){const d=day(cur),t=today();
   $('om_'+k).textContent=rp(v.laku*v.harga);
   const si=$('si_'+k),s=v.bawa-v.laku;si.textContent=v.bawa?(s>0?'Sisa '+s:s===0?'Habis':'Lebih '+(-s)):'Stok belum diisi';
   si.classList.toggle('low',!!v.bawa&&s<=3);
-  if(v.bawa){bw+=v.bawa;lk+=Math.min(v.laku,v.bawa)}}
+  if(v.bawa){bw+=v.bawa;lk+=Math.min(v.laku,v.bawa)}
+  const gl=$('gl_'+k);
+  if(!stok.length){gl.className='gline';gl.textContent='Stok gudang belum dicatat'}
+  else{const g=gudang(k);const over=v.bawa&&v.bawa>g.now+v.laku;gl.className='gline'+(over||g.now<0?' warn':'');
+   gl.textContent=over?`Stok dibawa melebihi stok gudang (tersedia ${g.now+v.laku} cup)`:`Stok gudang tersisa ${g.now} cup`}}
  $('sCup').textContent=(d.c.laku+d.a.laku)+' cup';$('sOm').textContent=rp(omz(d));
  $('sLb').textContent=(set.hc||set.ha)?rp(lab(d)):'Isi HPP dulu';
  const p=bw?Math.round(lk/bw*100):0;$('sSt').textContent=bw?p+'%':'–';$('sBar').style.width=p+'%';
@@ -151,6 +162,39 @@ const go=id=>{if(!OK.test(id))return;if(id>today())id=today();cur=id;render()};
 $('prev').onclick=()=>go(addD(cur,-1));$('next').onclick=()=>go(addD(cur,1));
 $('gotoday').onclick=()=>go(today());$('dpick').onchange=e=>go(e.target.value);
 $('st').onclick=()=>conn.session?$('koneksi').scrollIntoView({behavior:'smooth'}):showLogin('');
+
+/* ---------- stok gudang ---------- */
+function gudang(k){let masuk=0,keluar=0,laku=0;
+ for(const x of stok)if(x.v===k){if(x.q>0)masuk+=x.q;else keluar-=x.q}
+ for(const id in days)laku+=days[id][k].laku;
+ // rata-rata terjual per hari jualan, 14 hari terakhir
+ let n=0,sum=0;const t=today();for(let i=0;i<14;i++){const d=days[addD(t,-i)];if(d&&(d.c.laku||d.a.laku)){n++;sum+=d[k].laku}}
+ return{masuk,keluar,laku,now:masuk-keluar-laku,avg:n?sum/n:0}}
+function renderGudang(){const has=stok.length>0;
+ $('gcards').innerHTML=['c','a'].map(k=>{const g=gudang(k),low=has&&g.now<=10;
+  const doi=g.avg>0&&g.now>0?Math.floor(g.now/g.avg):null;
+  return`<div class="gcard${low?' low':''}"><div class="vh"><span class="cup" style="background:${COL[k]};border-color:#f6ebe0"></span><h3>${V[k]}</h3></div>
+  <div class="big">${has?g.now:'–'}<span style="font-size:20px"> cup</span></div>
+  <small>Masuk ${g.masuk} · Terjual ${g.laku}${g.keluar?' · Keluar '+g.keluar:''}</small>
+  ${has?(low?`<span class="warn">${g.now<0?'Stok minus, cek catatan produksi':'Stok menipis, siapkan produksi'}</span>`:doi!==null?`<small>Cukup untuk sekitar ${doi} hari jualan</small>`:''):'<small>Catat stok masuk pertama di bawah</small>'}</div>`}).join('');
+ const list=[...stok].sort((a,b)=>a.d<b.d?1:a.d>b.d?-1:b.ts-a.ts),show=showAllS?list:list.slice(0,20);
+ $('sempty').hidden=has;$('stbl').hidden=!has;$('smore').hidden=showAllS||list.length<=20;
+ $('sbody').innerHTML=show.map(x=>`<tr><td>${fmtS(x.d)}</td><td>${V[x.v]}</td><td class="n ${x.q>0?'qpos':'qneg'}">${x.q>0?'+':''}${x.q}</td><td class="note"></td><td class="n"><button class="del" data-id="${x.id.replace(/[^\w-]/g,'')}">Hapus</button></td></tr>`).join('');
+ [...$('sbody').querySelectorAll('td.note')].forEach((td,i)=>td.textContent=show[i].note||'');
+ if(!$('gDate').value)$('gDate').value=today()}
+$('gVar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;gV=b.dataset.v;for(const x of $('gVar').children)x.setAttribute('aria-pressed',x===b)});
+$('gType').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;gT=+b.dataset.t;for(const x of $('gType').children)x.setAttribute('aria-pressed',x===b)});
+$('gform').addEventListener('submit',e=>{e.preventDefault();
+ const q=num($('gQty').value);if(!q){toast('Isi jumlah cup dulu');$('gQty').focus();return}
+ let d=$('gDate').value;if(!OK.test(d))d=today();if(d>today()){toast('Tanggal tidak boleh di masa depan');return}
+ const x={id:uid(),ts:Date.now(),d,v:gV,q:q*gT,note:$('gNote').value.trim().slice(0,200)};
+ stok.push(x);enqueue({t:'stok',...x});
+ $('gQty').value='';$('gNote').value='';render();
+ toast((gT>0?'Stok masuk ':'Stok keluar ')+q+' cup '+V[gV]+' dicatat')});
+$('sbody').addEventListener('click',e=>{const b=e.target.closest('button.del');if(!b)return;
+ if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='Yakin?';setTimeout(()=>{if(b.isConnected){b.classList.remove('sure');b.textContent='Hapus'}},3000);return}
+ const id=b.dataset.id;stok=stok.filter(x=>x.id!==id);enqueue({t:'sdel',id});render();toast('Catatan stok dihapus')});
+$('smore').onclick=()=>{showAllS=true;renderGudang()};
 
 /* ---------- rekap ---------- */
 function span(r){const t=today();
@@ -210,7 +254,7 @@ for(const k of['pc','pa','hc','ha'])$(k).addEventListener('input',e=>{set[k]=num
 function renderSet(){for(const k of['pc','pa','hc','ha'])setVal($(k),set[k])}
 
 /* ---------- login ---------- */
-function showLogin(msg){$('login').hidden=false;$('lMsg').textContent=msg||'';$('lUrl').value=conn.url;
+function showLogin(msg){$('login').hidden=false;$('lSrv').hidden=!!API_DEFAULT;$('lMsg').textContent=msg||'';$('lUrl').value=conn.url;
  if(!conn.url)$('lSrv').open=true;if(conn.user&&!$('lId').value)$('lId').value=conn.user;
  setTimeout(()=>($('lId').value?$('lPw'):$('lId')).focus(),50)}
 $('lform').addEventListener('submit',async e=>{e.preventDefault();
@@ -229,10 +273,10 @@ $('logout').onclick=async()=>{
  if(queue.length){await flush();if(queue.length){$('cMsg').style.color='var(--acc)';$('cMsg').textContent=`Masih ada ${queue.length} perubahan yang belum terkirim. Tunggu sinyal bagus, lalu coba keluar lagi.`;return}}
  const s=conn.session;conn.session='';
  try{await api('POST',{action:'logout',token:s},true)}catch(e){}
- days={};queue=[];loaded=false;persist();render();showLogin('Kamu sudah keluar.')};
+ days={};stok=[];queue=[];loaded=false;persist();render();showLogin('Kamu sudah keluar.')};
 $('cSync').onclick=async()=>{await flush();if(!queue.length){await pull();toast(lastErr?'Gagal: '+lastErr:'Sudah sinkron dengan Google Sheet')}};
 
-function render(){renderDay();renderRekap();renderHist();renderSet();status()}
+function render(){renderDay();renderGudang();renderRekap();renderHist();renderSet();status()}
 render();
 
 addEventListener('online',()=>{lastErr='';flush()});
