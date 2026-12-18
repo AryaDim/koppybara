@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Koppybara · stok & penjualan</title>
+<meta name="theme-color" content="#2a1810">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="description" content="Aplikasi pencatatan stok dan penjualan harian untuk jualan kopi Koppybara dengan dua varian, Creamy dan Gula Aren. Isi jumlah cup yang dibawa tiap hari, tap tombol plus setiap ada yang beli, dan lihat sisa stok, omzet, serta estimasi laba. Ada rekap 7 hari, 30 hari, bulan ini dan semua, grafik penjualan harian, jam paling ramai, dan riwayat per tanggal. Mirip kasir sederhana atau buku kas UMKM kopi keliling.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#140f0b);--ink:light-dark(#24160e,#f4ece4);--mut:light-dark(#7b6a5d,#b5a497);--line:light-dark(#eee3d9,#33261d);--card:light-dark(#fbf6f1,#1e1611);--esp:#2a1810;--cr:#d9ae80;--ar:#8f4a1c;--acc:#f26b1d;--ok:light-dark(#1f7a4d,#5fd39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.big{font-family:Fredoka,"Nunito Sans",system-ui,sans-serif;line-height:1.05;margin:0}
+h2{font-size:clamp(24px,4vw,32px)}
+.wrap{max-width:1240px;margin:0 auto;padding:0 18px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input[type=number],input[type=date]{font-size:16px;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);width:100%}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+header{background:var(--esp);color:#f6ebe0}
+.top{display:flex;align-items:center;gap:14px;padding-block:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:12px;flex:1 1 220px}
+.brand h1{font-size:clamp(30px,5vw,44px);letter-spacing:.5px}
+.brand small{display:block;color:#d9c3ae;font-size:14px}
+.st{font-size:13px;color:#d9c3ae;display:flex;align-items:center;gap:6px}
+.st i{width:9px;height:9px;border-radius:50%;background:#9a8676;display:inline-block}
+.st{cursor:pointer;background:none;border:0;padding:6px 0}.st.on i{background:#5fd39a}.st.busy i{background:#f2c21d}.st.err i{background:var(--acc)}
+.daynav{display:flex;align-items:center;gap:8px;padding-bottom:18px;flex-wrap:wrap}
+.daynav button{min-width:44px;min-height:44px;border-radius:12px;border:0;background:#4a2e20;color:#fff;font-size:20px}
+.daynav input{width:auto;background:#3a2318;color:#fff;border-color:#5a3a2a;color-scheme:dark}
+.daynav .lbl{font-family:Fredoka,sans-serif;font-size:clamp(20px,3vw,26px);margin-inline-end:6px}
+.pill{font-size:13px;padding:3px 10px;border-radius:99px;background:var(--acc);color:#fff;font-weight:800}
+.daynav .today{background:transparent;border:1.5px solid #6a4a38;font-size:14px;padding:0 14px}
+</style>
+<header>
+ <div class="wrap">
+  <div class="top">
+   <div class="brand">
+    <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true">
+     <ellipse cx="30" cy="38" rx="22" ry="17" fill="#a8693f"/>
+     <ellipse cx="22" cy="24" rx="15" ry="13" fill="#b97a4b"/>
+     <ellipse cx="13" cy="14" rx="4" ry="3.5" fill="#8a5330"/>
+     <ellipse cx="27" cy="13" rx="4" ry="3.5" fill="#8a5330"/>
+     <circle cx="15" cy="22" r="2.2" fill="#24160e"/>
+     <ellipse cx="9" cy="29" rx="6" ry="5" fill="#8a5330"/>
+     <circle cx="7" cy="28" r="1.2" fill="#24160e"/>
+     <path d="M40 30h14l-2 20h-10z" fill="#f6ebe0"/>
+     <rect x="39" y="27" width="16" height="4" rx="2" fill="#f26b1d"/>
+     <path d="M41 38h12l-.6 6h-10.8z" fill="#d9ae80"/>
+     <ellipse cx="38" cy="44" rx="5" ry="4" fill="#b97a4b"/>
+    </svg>
+    <div><h1>Koppybara</h1><small>Catatan stok &amp; penjualan harian</small></div>
+   </div>
+   <button class="st" id="st" aria-label="Status sinkron"><i></i><span>Memuat…</span></button>
+  </div>
+  <div class="daynav">
+   <span class="lbl" id="dlabel"></span><span class="pill" id="dpill" hidden>Hari ini</span>
+   <button id="prev" aria-label="Hari sebelumnya">‹</button>
+   <input type="date" id="dpick" aria-label="Pilih tanggal">
+   <button id="next" aria-label="Hari berikutnya">›</button>
+   <button id="gotoday" class="today">Ke hari ini</button>
+  </div>
+ </div>
+</header>
+
+<style>
+.nudge{background:light-dark(#fff1e6,#3a2010);border:1.5px solid var(--acc);border-radius:14px;padding:12px 16px;margin-top:18px}
+.nudge a{color:var(--acc);font-weight:800}
+.vars{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-top:20px}
+.var{border-radius:22px;padding:20px;background:var(--card);border:1.5px solid var(--line);display:grid;gap:14px}
+.vh{display:flex;align-items:center;gap:10px}
+.cup{width:34px;height:34px;border-radius:9px 9px 14px 14px;border:3px solid var(--ink)}
+.vh h3{font-size:26px;flex:1}
+.vh .sisa{font-weight:800;font-size:14px;padding:4px 10px;border-radius:99px;background:var(--bg);border:1.5px solid var(--line)}
+.sisa.low{border-color:var(--acc);color:var(--acc)}
+.sell{display:grid;grid-template-columns:72px 1fr 72px;align-items:center;gap:10px}
+.sell button{height:72px;border-radius:18px;border:0;font-size:34px;font-weight:700;font-family:Fredoka,sans-serif}
+.minus{background:var(--bg);border:1.5px solid var(--line)!important}
+.plus{background:var(--acc);color:#fff}
+.plus:active{transform:scale(.96)}
+.count{text-align:center}
+.count .big{font-size:clamp(48px,9vw,64px)}
+.count small{display:block;color:var(--mut);font-size:14px}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fields label{font-size:14px;color:var(--mut);display:grid;gap:4px}
+.vfoot{display:flex;justify-content:space-between;font-size:15px;border-top:1.5px dashed var(--line);padding-top:10px}
+.vfoot b{font-size:17px}
+.daysum{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin:18px 0 8px}
+.k{padding:14px 16px;border-radius:16px;background:var(--esp);color:#f6ebe0}
+.k span{display:block;font-size:14px;color:#d9c3ae}
+.k b{font-family:Fredoka,sans-serif;font-size:clamp(24px,4vw,30px);font-weight:600}
+.k.lite{background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
+.k.lite span{color:var(--mut)}
+.bar{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:99px}
+</style>
+<main class="wrap">
+ <div class="nudge" id="nudgeConn" hidden>Belum terhubung ke Google Sheet, data baru tersimpan di HP ini. <a href="#koneksi">Isi URL API dan token di Pengaturan</a>.</div>
+ <div class="nudge" id="nudge" hidden>Harga jual per cup belum diisi. <a href="#pengaturan">Atur harga di Pengaturan</a> supaya omzet kehitung.</div>
+ <div class="vars" id="vars"></div>
+ <div class="daysum">
+  <div class="k"><span>Total terjual</span><b id="sCup">0 cup</b></div>
+  <div class="k"><span>Omzet</span><b id="sOm">Rp 0</b></div>
+  <div class="k lite"><span>Estimasi laba</span><b id="sLb">Rp 0</b></div>
+  <div class="k lite"><span>Stok terjual</span><b id="sSt">–</b><div class="bar"><i id="sBar" style="width:0"></i></div></div>
+ </div>
+</main>
+
+<style>
+.sec{margin-top:40px;padding:32px 0;border-top:1.5px solid var(--line)}
+.sechead{display:flex;align-items:end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{min-height:44px;padding:0 16px;border-radius:99px;border:1.5px solid var(--line);background:var(--bg);font-weight:800}
+.tabs button[aria-pressed=true]{background:var(--esp);color:#fff;border-color:var(--esp)}
+.kgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px}
+.chg{font-size:13px;font-weight:800;display:block;margin-top:2px}
+.up{color:#7fe0ad}.dn{color:#ffb08a}.k.lite .up{color:var(--ok)}.k.lite .dn{color:var(--acc)}
+.two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px;margin-top:16px}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}
+.panel{border:1.5px solid var(--line);border-radius:20px;padding:18px;background:var(--card)}
+.panel h3{font-size:20px;margin-bottom:12px}
+.chart{display:flex;align-items:flex-end;gap:3px;height:180px;border-bottom:1.5px solid var(--line)}
+.col{flex:1 1 0;display:flex;flex-direction:column-reverse;height:100%;justify-content:flex-start;position:relative}
+.col i{display:block;width:100%}
+.col .c{background:var(--cr);border-radius:0 0 3px 3px}.col .a{background:var(--ar);border-radius:4px 4px 0 0}
+.col.only .c{border-radius:4px 4px 0 0}
+.xl{display:flex;gap:3px;font-size:12px;color:var(--mut);margin-top:4px}
+.xl span{flex:1 1 0;text-align:center;overflow:hidden}
+.leg{display:flex;gap:14px;font-size:14px;margin-top:10px;flex-wrap:wrap}
+.leg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-inline-end:6px;vertical-align:-1px}
+.share{display:flex;height:30px;border-radius:10px;overflow:hidden;margin:6px 0 8px}
+.share i{display:block;height:100%}
+.row{display:flex;justify-content:space-between;font-size:15px;padding:4px 0}
+.hrs{display:flex;align-items:flex-end;gap:2px;height:70px;margin-top:8px}
+.hrs i{flex:1 1 0;background:var(--acc);opacity:.85;border-radius:3px 3px 0 0;min-height:2px}
+.empty{color:var(--mut);padding:24px 0;text-align:center}
+</style>
+<section class="sec wrap" id="rekap">
+ <div class="sechead">
+  <h2 id="rTitle">Rekap 7 hari terakhir</h2>
+  <div class="tabs" id="tabs">
+   <button data-r="7" aria-pressed="true">7 hari</button>
+   <button data-r="30" aria-pressed="false">30 hari</button>
+   <button data-r="m" aria-pressed="false">Bulan ini</button>
+   <button data-r="all" aria-pressed="false">Semua</button>
+  </div>
+ </div>
+ <div class="kgrid">
+  <div class="k"><span>Omzet</span><b id="rOm">Rp 0</b><small class="chg" id="rOmC"></small></div>
+  <div class="k"><span>Cup terjual</span><b id="rCup">0</b><small class="chg" id="rCupC"></small></div>
+  <div class="k lite"><span>Estimasi laba</span><b id="rLb">Rp 0</b></div>
+  <div class="k lite"><span>Rata-rata / hari jualan</span><b id="rAvg">0 cup</b></div>
+  <div class="k lite"><span>Stok terjual</span><b id="rSt">–</b></div>
+ </div>
+ <div class="two">
+  <div class="panel">
+   <h3>Cup terjual per hari</h3>
+   <div id="chartBox"></div>
+   <div class="leg"><span><i style="background:var(--cr)"></i>Creamy</span><span><i style="background:var(--ar)"></i>Gula Aren</span></div>
+  </div>
+  <div class="panel">
+   <h3>Komposisi varian</h3>
+   <div class="share" id="share"></div>
+   <div class="row"><span>Creamy</span><b id="rC">0 cup</b></div>
+   <div class="row"><span>Gula Aren</span><b id="rA">0 cup</b></div>
+   <div class="row"><span>Hari jualan</span><b id="rDj">0</b></div>
+   <div class="row"><span>Hari terbaik</span><b id="rBest">–</b></div>
+   <h3 style="margin-top:18px">Jam paling ramai</h3>
+   <div id="hrBox"></div>
+  </div>
+ </div>
+</section>
+
+<style>
+table{width:100%;border-collapse:collapse}
+th,td{text-align:start;padding:10px 8px;border-bottom:1.5px solid var(--line)}
+th{font-size:14px;color:var(--mut);font-weight:800}
+td.n,th.n{text-align:end}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--card)}
+tbody tr.cur{background:light-dark(#fff1e6,#3a2010)}
+.more{margin-top:12px;min-height:44px;padding:0 18px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-weight:800}
+</style>
+<section class="sec wrap" id="riwayat">
+ <div class="sechead"><h2>Riwayat harian</h2><button class="more" id="copy" style="margin:0">Salin CSV</button></div>
+ <p style="color:var(--mut);margin:-8px 0 12px;font-size:15px">Tap satu baris untuk membuka dan mengedit hari itu.</p>
+ <table class="stack" id="hist">
+  <thead><tr><th>Tanggal</th><th class="n">Creamy (laku/bawa)</th><th class="n">Aren (laku/bawa)</th><th class="n">Sisa</th><th class="n">Omzet</th></tr></thead>
+  <tbody id="hbody"></tbody>
+ </table>
+ <div id="hempty" class="empty" hidden>Belum ada catatan. Isi stok yang dibawa hari ini, lalu tap + setiap ada yang beli.</div>
+ <button class="more" id="hmore" hidden>Tampilkan semua</button>
+ <textarea id="csvOut" hidden readonly style="width:100%;height:140px;margin-top:12px;font:13px monospace;border-radius:12px;padding:10px"></textarea>
+</section>
+
+<style>
+.sets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+.sets label{display:grid;gap:6px;font-weight:700;font-size:15px}
+.sets small{font-weight:400;color:var(--mut)}
+footer{padding:28px 0 40px;color:var(--mut);font-size:14px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(120px);background:var(--esp);color:#fff;padding:12px 18px;border-radius:14px;font-weight:700;transition:transform .25s;z-index:9;max-width:90vw}
+.toast.show{transform:translateX(-50%) translateY(0)}
+</style>
+<section class="sec wrap" id="pengaturan">
+ <div class="sechead"><h2>Pengaturan</h2></div>
+ <div class="sets">
+  <label>Harga jual Creamy / cup<input type="number" id="pc" inputmode="numeric" min="0" step="500" placeholder="misal 15000"><small>Jadi harga default hari baru</small></label>
+  <label>Harga jual Gula Aren / cup<input type="number" id="pa" inputmode="numeric" min="0" step="500" placeholder="misal 15000"><small>Jadi harga default hari baru</small></label>
+  <label>Modal (HPP) Creamy / cup<input type="number" id="hc" inputmode="numeric" min="0" step="100" placeholder="opsional"><small>Untuk hitung estimasi laba</small></label>
+  <label>Modal (HPP) Gula Aren / cup<input type="number" id="ha" inputmode="numeric" min="0" step="100" placeholder="opsional"><small>Untuk hitung estimasi laba</small></label>
+ </div>
+ <h3 id="koneksi" style="font-size:22px;margin:32px 0 6px">Koneksi Google Sheet</h3>
+ <p style="color:var(--mut);margin:0 0 14px;font-size:15px">Diisi sekali per HP/laptop. URL didapat setelah deploy Apps Script sebagai Web App, token dari Script Properties.</p>
+ <div class="sets">
+  <label style="grid-column:1/-1">URL Web App Apps Script<input type="url" id="cUrl" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" style="font-size:16px;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);width:100%"></label>
+  <label>Token<input type="password" id="cTok" autocomplete="off" placeholder="token rahasia" style="font-size:16px;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);width:100%"></label>
+  <div style="display:flex;gap:10px;align-items:end;flex-wrap:wrap"><button class="more" id="cSave" style="margin:0;background:var(--esp);color:#fff;border-color:var(--esp)">Simpan &amp; tes koneksi</button><button class="more" id="cSync" style="margin:0">Sinkron sekarang</button></div>
+ </div>
+ <p id="cMsg" style="margin:12px 0 0;font-size:15px;font-weight:700"></p>
+</section>
+<footer class="wrap">Koppybara · setiap perubahan disimpan di HP dulu, lalu dikirim ke Google Sheet. Kalau sinyal putus, data dikirim otomatis begitu online lagi.</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
